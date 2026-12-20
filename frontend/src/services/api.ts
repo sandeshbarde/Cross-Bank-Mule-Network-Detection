@@ -23,7 +23,7 @@ const API_BASE_URL =
   import.meta.env.VITE_API_URL ||
   (isLocalHost
     ? 'http://localhost:8000/api'
-    : 'https://cross-bank-mule-detection.onrender.com/api');
+    : 'https://cross-bank-mule-network-detection.onrender.com/api');
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
