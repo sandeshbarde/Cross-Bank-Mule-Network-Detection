@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: cross-bank-mule-detection-api
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    # Persistent disk required for SQLite on Render so data survives deploys/restarts.
+    # Requires a paid Render plan; for free tier or multi-instance scaling, migrate to managed PostgreSQL.
+    disk:
+      name: mule-detection-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: DATABASE_URL
+        value: sqlite:////var/data/mule_detection.db
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: JWT_ALGORITHM
+        value: HS256
+      - key: JWT_EXPIRE_MINUTES
+        value: "480"
+      - key: CORS_ORIGINS
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
