@@ -249,7 +249,17 @@ app.add_middleware(
 )
 
 
-# --- Health ---
+# --- Root & Health ---
+@app.get("/")
+def root():
+    return {
+        "name": "FIN06 Intelligence X — Cross-Bank Mule Network Detection API",
+        "status": "ok",
+        "docs": "/docs",
+        "health": "/api/health",
+    }
+
+
 @app.get("/api/health", response_model=HealthResponse)
 def health_check(db: Session = Depends(get_db)):
     latest_run = db.query(DetectionRun).order_by(desc(DetectionRun.created_at)).first()
