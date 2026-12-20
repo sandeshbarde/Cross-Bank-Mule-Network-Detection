@@ -19,11 +19,16 @@ const isLocalHost =
   typeof window !== 'undefined' &&
   (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 
-const API_BASE_URL =
+const rawBaseUrl =
   import.meta.env.VITE_API_URL ||
   (isLocalHost
     ? 'http://localhost:8000/api'
     : 'https://cross-bank-mule-network-detection.onrender.com/api');
+
+const normalizedBaseUrl = rawBaseUrl.replace(/\/+$/, '');
+const API_BASE_URL = normalizedBaseUrl.endsWith('/api')
+  ? normalizedBaseUrl
+  : `${normalizedBaseUrl}/api`;
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
