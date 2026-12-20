@@ -237,7 +237,10 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-_cors_env = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
+_cors_env = os.getenv(
+    "CORS_ORIGINS",
+    "http://localhost:5173,http://127.0.0.1:5173,https://cross-bank-mule-network-detection.vercel.app",
+)
 _allowed_origins = [origin.strip() for origin in _cors_env.split(",") if origin.strip() and origin.strip() != "*"]
 
 app.add_middleware(
