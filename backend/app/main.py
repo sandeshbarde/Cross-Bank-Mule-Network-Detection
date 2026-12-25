@@ -11,13 +11,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import desc, or_
 from sqlalchemy.orm import Session
 
+from .api import auth_routes, investigation_routes
 from .auth import (
-    authenticate_user,
-    create_access_token,
-    get_current_user,
     get_optional_user,
     require_roles,
 )
+from .services.audit_service import log_audit as _log_audit
 from .data_generator import generate_synthetic_data, persist_dataset, validate_dataset
 from .database import SessionLocal, get_db, init_db
 from .features import compute_account_features
@@ -252,6 +251,10 @@ app.add_middleware(
 )
 
 
+app.include_router(auth_routes.router)
+app.include_router(investigation_routes.router)
+
+
 # --- Root & Health ---
 @app.get("/")
 def root():
@@ -274,25 +277,6 @@ def health_check(db: Session = Depends(get_db)):
         latest_run_id=latest_run.id if latest_run else None,
         gemini_configured=is_gemini_configured(),
     )
-
-
-# --- Auth ---
-@app.post("/api/auth/login", response_model=TokenResponse)
-def login(payload: LoginRequest, db: Session = Depends(get_db)):
-    user = authenticate_user(payload.username, payload.password)
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid username or password",
-        )
-    token = create_access_token({"sub": user["username"], "role": user["role"]})
-    _log_audit(db, actor=user["username"], action="login", entity_type="user", entity_id=user["username"])
-    return TokenResponse(access_token=token, user=UserInfo(**user))
-
-
-@app.get("/api/auth/me", response_model=UserInfo)
-def auth_me(current_user: dict = Depends(get_current_user)):
-    return UserInfo(**current_user)
 
 
 # --- Transactions ---
@@ -554,12 +538,119 @@ def get_account_detail(account_id: str, db: Session = Depends(get_db)):
 @app.get("/api/accounts/{account_id}/explain")
 def explain_account(account_id: str, db: Session = Depends(get_db)):
     detail = get_account_detail(account_id, db)
-    return generate_account_explanation(
+    explanation = generate_account_explanation(
         account_id=account_id,
         account_info=detail["account"],
         risk_info=detail["risk"] or {},
         flow_summary=detail["flow_summary"],
     )
+    account = db.query(Account).filter(Account.id == account_id).first()
+    transactions = (
+        db.query(Transaction)
+        .filter(
+            (Transaction.source_account_id == account_id)
+            | (Transaction.target_account_id == account_id)
+        )
+        .order_by(desc(Transaction.timestamp))
+        .all()
+    )
+    latest_run = db.query(DetectionRun).order_by(desc(DetectionRun.created_at)).first()
+    risk = detail["risk"] or {}
+    if latest_run:
+        rs = (
+            db.query(RiskScore)
+            .filter(RiskScore.run_id == latest_run.id, RiskScore.account_id == account_id)
+            .first()
+        )
+        if rs:
+            risk = {
+                "rapid_pass": rs.rapid_pass,
+                "new_acc": rs.new_acc,
+                "cross_bank": rs.cross_bank,
+                "n_peers": rs.n_peers,
+                "score": rs.score,
+                "category": rs.category,
+                "is_flagged": rs.is_flagged,
+                "reason_codes": rs.reason_codes or [],
+            }
+
+    peers: dict[str, dict[str, Any]] = {}
+    for tx in transactions:
+        outbound = tx.source_account_id == account_id
+        peer_id = tx.target_account_id if outbound else tx.source_account_id
+        peer = peers.setdefault(
+            peer_id,
+            {"account_id": peer_id, "total_amount": 0.0, "tx_count": 0, "relationship": "counterparty"},
+        )
+        peer["total_amount"] += tx.amount
+        peer["tx_count"] += 1
+    peer_accounts = {
+        row.id: row.bank_id
+        for row in db.query(Account.id, Account.bank_id).filter(Account.id.in_(peers)).all()
+    } if peers else {}
+    connected_accounts = [
+        {
+            **peer,
+            "bank_id": peer_accounts.get(peer_id, "unknown"),
+            "total_amount": round(peer["total_amount"], 2),
+        }
+        for peer_id, peer in sorted(peers.items(), key=lambda item: item[1]["total_amount"], reverse=True)
+    ]
+
+    inbound = [tx for tx in transactions if tx.target_account_id == account_id]
+    outbound = [tx for tx in transactions if tx.source_account_id == account_id]
+    counterparties = {peer_id: peer_accounts.get(peer_id, "unknown") for peer_id in peers}
+    timeline = [
+        {
+            "timestamp": tx.timestamp,
+            "direction": "outbound" if tx.source_account_id == account_id else "inbound",
+            "counterparty_id": tx.target_account_id if tx.source_account_id == account_id else tx.source_account_id,
+            "counterparty_bank": counterparties.get(
+                tx.target_account_id if tx.source_account_id == account_id else tx.source_account_id
+            ),
+            "amount": tx.amount,
+            "transaction_id": tx.id,
+        }
+        for tx in transactions[:300]
+    ]
+    score = float(risk.get("score", 0.0))
+    return {
+        **explanation,
+        "account": {
+            "account_id": account.id,
+            "bank_id": account.bank_id,
+            "account_type": account.account_type,
+            "age_days": account.age_days,
+        },
+        "risk_score": {
+            "account_id": account_id,
+            "bank_id": account.bank_id,
+            "risk_score": score,
+            "category": risk.get("category", "Low"),
+            "detection_variant": latest_run.mode if latest_run else "unscored",
+            "threshold": latest_run.threshold if latest_run else 0.7,
+            "features": {
+                "rapid_pass": float(risk.get("rapid_pass", 0.0)),
+                "new_acc": float(risk.get("new_acc", 0.0)),
+                "cross_bank": float(risk.get("cross_bank", 0.0)),
+                "n_peers": int(risk.get("n_peers", 0)),
+            },
+            "reason_codes": risk.get("reason_codes", []),
+        },
+        "inbound_summary": {
+            "total_amount": round(sum(tx.amount for tx in inbound), 2),
+            "tx_count": len(inbound),
+            "unique_senders": len({tx.source_account_id for tx in inbound}),
+        },
+        "outbound_summary": {
+            "total_amount": round(sum(tx.amount for tx in outbound), 2),
+            "tx_count": len(outbound),
+            "unique_receivers": len({tx.target_account_id for tx in outbound}),
+        },
+        "timeline": timeline,
+        "connected_accounts": connected_accounts,
+        "ai_explanation": explanation.get("narrative", ""),
+    }
 
 
 # --- Graph ---
@@ -810,110 +901,6 @@ def generate_dataset(
         "validation": validation,
         "detection_run": run_summary,
     }
-
-
-# --- Investigation Cases ---
-@app.get("/api/cases", response_model=list[CaseOut])
-def list_cases(
-    status_filter: Optional[str] = Query(default=None, alias="status"),
-    db: Session = Depends(get_db),
-):
-    q = db.query(InvestigationCase)
-    if status_filter:
-        q = q.filter(InvestigationCase.status == status_filter)
-    return q.order_by(desc(InvestigationCase.updated_at)).all()
-
-
-@app.post("/api/cases", response_model=CaseOut, status_code=status.HTTP_201_CREATED)
-def create_case(
-    payload: CaseCreateRequest,
-    db: Session = Depends(get_db),
-    current_user: dict = Depends(require_roles("Administrator", "Fraud Analyst")),
-):
-    acc = db.query(Account).filter(Account.id == payload.account_id).first()
-    if not acc:
-        raise HTTPException(status_code=404, detail="Account not found")
-    latest_run = db.query(DetectionRun).order_by(desc(DetectionRun.created_at)).first()
-    case = InvestigationCase(
-        id=str(uuid.uuid4()),
-        account_id=payload.account_id,
-        run_id=latest_run.id if latest_run else None,
-        status=payload.status,
-        priority=payload.priority,
-        assigned_to=payload.assigned_to or (current_user["username"] if current_user else None),
-        notes=payload.notes,
-    )
-    db.add(case)
-    db.commit()
-    db.refresh(case)
-
-    actor = current_user["username"] if current_user else "api_client"
-    _log_audit(db, actor=actor, action="create_case", entity_type="case", entity_id=case.id)
-    return case
-
-
-@app.patch("/api/cases/{case_id}", response_model=CaseOut)
-def update_case(
-    case_id: str,
-    payload: CaseUpdateRequest,
-    db: Session = Depends(get_db),
-    current_user: dict = Depends(require_roles("Administrator", "Fraud Analyst")),
-):
-    case = db.query(InvestigationCase).filter(InvestigationCase.id == case_id).first()
-    if not case:
-        raise HTTPException(status_code=404, detail="Investigation case not found")
-    if payload.status is not None:
-        case.status = payload.status
-    if payload.priority is not None:
-        case.priority = payload.priority
-    if payload.assigned_to is not None:
-        case.assigned_to = payload.assigned_to
-    if payload.notes is not None:
-        case.notes = payload.notes
-    case.updated_at = datetime.now(timezone.utc)
-    db.commit()
-    db.refresh(case)
-
-    actor = current_user["username"] if current_user else "api_client"
-    _log_audit(db, actor=actor, action="update_case", entity_type="case", entity_id=case.id)
-    return case
-
-
-# --- Reports & Audit ---
-@app.get("/api/reports/csv")
-def export_csv_report(run_id: Optional[str] = Query(default=None), db: Session = Depends(get_db)):
-    csv_data = generate_csv_report(db, run_id=run_id)
-    return Response(
-        content=csv_data,
-        media_type="text/csv",
-        headers={"Content-Disposition": "attachment; filename=mule_detection_report.csv"},
-    )
-
-
-@app.get("/api/reports/summary")
-def export_summary_report(run_id: Optional[str] = Query(default=None), db: Session = Depends(get_db)):
-    return generate_summary_report(db, run_id=run_id)
-
-
-@app.get("/api/audit-logs")
-def list_audit_logs(
-    limit: int = Query(default=50, ge=1, le=500),
-    db: Session = Depends(get_db),
-    _user: dict = Depends(require_roles("Administrator", "Fraud Analyst", "Viewer")),
-):
-    logs = db.query(AuditLog).order_by(desc(AuditLog.created_at)).limit(limit).all()
-    return [
-        {
-            "id": l.id,
-            "actor": l.actor,
-            "action": l.action,
-            "entity_type": l.entity_type,
-            "entity_id": l.entity_id,
-            "details": l.details,
-            "created_at": l.created_at,
-        }
-        for l in logs
-    ]
 
 
 # --- Temporal Intelligence & Drift Monitoring ---

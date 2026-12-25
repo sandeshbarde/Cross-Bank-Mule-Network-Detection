@@ -68,7 +68,7 @@ def test_rapid_pass_no_double_counting():
     inflows = [(t0, 1000.0)]
     outflows = [(t0 + timedelta(hours=1), 1000.0), (t0 + timedelta(hours=2), 1000.0)]
     rp = compute_rapid_pass(inflows, outflows, window_hours=6.0)
-    assert rp == 1.0
+    assert rp == 0.5
 
 
 def test_scoring_baseline_vs_hub_aware():

@@ -3,9 +3,27 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    color-scheme: dark;
+    --app-bg: #0b1220;
+    --app-sidebar: #101a2b;
+    --app-header: rgba(11, 18, 32, 0.88);
+    --app-popover: #111c2f;
+    --app-border: rgba(148, 163, 184, 0.14);
+    --app-text: #f8fafc;
+  }
+  :root[data-theme='light'] {
+    color-scheme: light;
+    --app-bg: #f1f5f9;
+    --app-sidebar: #ffffff;
+    --app-header: rgba(255, 255, 255, 0.9);
+    --app-popover: #ffffff;
+    --app-border: rgba(71, 85, 105, 0.18);
+    --app-text: #0f172a;
+  }
   body {
-    background-color: #060B19;
-    color: #F8FAFC;
+    background-color: var(--app-bg);
+    color: var(--app-text);
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
   }
 
@@ -24,6 +42,20 @@
     background: #334155;
   }
 }
+
+.app-shell { background: var(--app-bg); color: var(--app-text); }
+.app-sidebar { background: var(--app-sidebar); border-color: var(--app-border) !important; }
+.app-header { background: var(--app-header); border-color: var(--app-border) !important; }
+.app-content { background: var(--app-bg); }
+.app-search { background: color-mix(in srgb, var(--app-popover) 76%, transparent); border-color: var(--app-border); color: var(--app-text); }
+.app-popover { background: var(--app-popover); border-color: var(--app-border); }
+:root[data-theme='light'] .app-shell .text-white,
+:root[data-theme='light'] .app-shell .text-slate-100 { color: #0f172a !important; }
+:root[data-theme='light'] .app-shell .text-slate-200 { color: #1e293b !important; }
+:root[data-theme='light'] .app-shell .text-slate-400 { color: #475569 !important; }
+:root[data-theme='light'] .app-shell .text-slate-500 { color: #64748b !important; }
+:root[data-theme='light'] .app-shell .border-slate-800,
+:root[data-theme='light'] .app-shell .border-slate-700 { border-color: #cbd5e1 !important; }
 
 @layer utilities {
   .glass-panel {

@@ -99,6 +99,11 @@ def test_accounts_risk_and_explain(client: TestClient):
     assert explain.status_code == 200
     assert explain.json()["account_id"] == first_id
     assert "narrative" in explain.json()
+    assert explain.json()["account"]["account_id"] == first_id
+    assert "inbound_summary" in explain.json()
+    assert "outbound_summary" in explain.json()
+    assert isinstance(explain.json()["timeline"], list)
+    assert isinstance(explain.json()["connected_accounts"], list)
 
 
 def test_graph_endpoints(client: TestClient):
