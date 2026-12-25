@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">MuleGuard AML shield logo</title>
+  <defs>
+    <linearGradient id="shield" x1="14" y1="18" x2="102" y2="106" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#22d3ee"/><stop offset=".48" stop-color="#168cf4"/><stop offset="1" stop-color="#a855f7"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="72" y1="70" x2="114" y2="114" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#22d3ee"/><stop offset="1" stop-color="#c026d3"/>
+    </linearGradient>
+    <linearGradient id="bank" x1="37" y1="32" x2="74" y2="71" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#22d3ee"/><stop offset="1" stop-color="#8b5cf6"/>
+    </linearGradient>
+  </defs>
+  <path d="M64 7 111 29v35c0 27-17 44-47 58C34 108 17 91 17 64V29L64 7Z" fill="#081222" stroke="url(#shield)" stroke-width="7" stroke-linejoin="round"/>
+  <path d="m31 35 33-16 33 16-33 14-33-14Z" fill="url(#bank)"/>
+  <path d="M30 52h68v7H30z" fill="#22d3ee"/>
+  <path d="M40 63h8v21h-8zm19 0h8v21h-8zm19 0h8v21h-8z" fill="url(#bank)"/>
+  <path d="M34 88h43" stroke="#168cf4" stroke-width="5" stroke-linecap="round"/>
+  <path d="m29 101 15-10 15 5 16-18" fill="none" stroke="#e2e8f0" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="29" cy="101" r="3.8" fill="#fff"/><circle cx="44" cy="91" r="3.8" fill="#fff"/><circle cx="59" cy="96" r="3.8" fill="#fff"/><circle cx="75" cy="78" r="3.8" fill="#fff"/>
+  <circle cx="86" cy="79" r="20" fill="#081222" stroke="url(#glass)" stroke-width="6"/>
+  <path d="M100 94 117 111" stroke="url(#glass)" stroke-width="8" stroke-linecap="round"/>
+  <path d="M76 86c2-7 6-11 10-11s8 4 10 11M81 70c0-5 2-8 5-8s5 3 5 8" fill="none" stroke="#eaf4ff" stroke-width="3" stroke-linecap="round"/>
+</svg>

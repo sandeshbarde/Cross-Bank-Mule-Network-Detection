@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Lock, ShieldCheck, User as UserIcon, AlertCircle, Loader2 } from 'lucide-react';
+import { Lock, User as UserIcon, AlertCircle, Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export const LoginPage: React.FC = () => {
@@ -43,8 +43,8 @@ export const LoginPage: React.FC = () => {
         className="glass-panel w-full max-w-md rounded-2xl p-8 relative z-10 shadow-2xl"
       >
         <div className="flex items-center gap-3 mb-6">
-          <div className="h-11 w-11 rounded-xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center shadow-lg shadow-blue-500/25">
-            <ShieldCheck className="h-6 w-6 text-white" />
+          <div className="h-12 w-12 shrink-0 rounded-xl border border-blue-400/20 bg-slate-950/60 p-0.5 shadow-lg shadow-blue-500/10">
+            <img src="/muleguard-logo.svg" alt="MuleGuard AML logo" className="h-full w-full object-contain" />
           </div>
           <div>
             <h1 className="text-xl font-bold text-white">MuleGuard AML</h1>

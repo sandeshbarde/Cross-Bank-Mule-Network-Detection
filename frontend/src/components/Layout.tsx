@@ -17,7 +17,6 @@ import {
   SearchCode,
   Settings2,
   ShieldAlert,
-  ShieldCheck,
   Sun,
   X,
 } from 'lucide-react';
@@ -140,8 +139,8 @@ export const Layout: React.FC = () => {
       >
         <div className={`flex h-[72px] items-center border-b border-slate-800/80 ${sidebarCollapsed ? 'justify-center px-2' : 'justify-between px-5'}`}>
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-blue-400/20 bg-blue-500/10 text-blue-300">
-              <ShieldCheck className="h-5 w-5" />
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-blue-400/15 bg-slate-950/60 p-0.5">
+              <img src="/muleguard-logo.svg" alt="MuleGuard AML logo" className="h-full w-full object-contain" />
             </div>
             {!sidebarCollapsed && (
               <div className="min-w-0">
