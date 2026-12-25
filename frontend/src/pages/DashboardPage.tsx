@@ -85,10 +85,10 @@ export const DashboardPage: React.FC = () => {
   const totalAccounts = Number(raw.total_accounts ?? 0);
   const totalTransactions = Number(raw.total_transactions ?? 0);
   const suspiciousAccounts = Number(raw.suspicious_accounts ?? raw.flagged_accounts ?? 0);
-  const suspiciousClusters = Number(raw.suspicious_clusters ?? raw.total_banks ?? 0);
+  const openCases = Number(raw.open_cases ?? 0);
+  const totalBanks = Number(raw.total_banks ?? 0);
   const metrics = raw.latest_run_metrics ?? {};
   const detectionRate = Number(raw.detection_rate ?? metrics.recall ?? metrics.detection_rate ?? 0);
-  const falsePositiveRate = Number(raw.false_positive_rate ?? metrics.fpr ?? metrics.false_positive_rate ?? 0);
   const volumeSeries = Array.isArray(raw.transaction_volume_series) ? raw.transaction_volume_series : [];
   const riskDistribution: Array<{ category: string; count: number }> = Array.isArray(raw.risk_distribution)
     ? raw.risk_distribution
@@ -155,27 +155,9 @@ export const DashboardPage: React.FC = () => {
           icon={AlertOctagon}
           accent="red"
         />
-        <StatCard
-          title={raw.suspicious_clusters != null ? 'Suspicious Clusters' : 'Participating Banks'}
-          value={suspiciousClusters.toLocaleString()}
-          subtitle={raw.suspicious_clusters != null ? 'Cross-bank mule rings' : 'Active institutions'}
-          icon={Network}
-          accent="purple"
-        />
-        <StatCard
-          title="Detection Rate"
-          value={`${(detectionRate * 100).toFixed(1)}%`}
-          subtitle="Recall on mule accounts"
-          icon={ShieldCheck}
-          accent="emerald"
-        />
-        <StatCard
-          title="False Positive Rate"
-          value={`${(falsePositiveRate * 100).toFixed(2)}%`}
-          subtitle="Hub-aware suppression"
-          icon={TrendingUp}
-          accent="amber"
-        />
+        <StatCard title="Open investigations" value={openCases.toLocaleString()} subtitle="Cases awaiting review" icon={Network} accent="purple" />
+        <StatCard title="Participating banks" value={totalBanks.toLocaleString()} subtitle="Institutions in the dataset" icon={ShieldCheck} accent="emerald" />
+        <StatCard title="Detection rate" value={raw.latest_run_metrics ? `${(detectionRate * 100).toFixed(1)}%` : '—'} subtitle={raw.latest_run_metrics ? 'Latest detection run recall' : 'No detection run yet'} icon={TrendingUp} accent="amber" />
       </div>
 
       {/* Charts */}

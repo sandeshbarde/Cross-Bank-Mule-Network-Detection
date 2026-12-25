@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ArrowDownLeft, ArrowUpRight, GitBranch, Save, Search } from 'lucide-react';
 import { accountsApi, casesApi, graphApi } from '../services/api';
 import type { AccountExplain, GraphPath, InvestigationCase } from '../types/api';
 import { CategoryBadge, EmptyState, ErrorState, LoadingState } from '../components/ui/StateViews';
 
 export const InvestigationPage: React.FC = () => {
+  const [searchParams] = useSearchParams();
   const [accountIdInput, setAccountIdInput] = useState('');
   const [explain, setExplain] = useState<AccountExplain | null>(null);
   const [pathData, setPathData] = useState<GraphPath | null>(null);
@@ -48,6 +50,12 @@ export const InvestigationPage: React.FC = () => {
 
   useEffect(() => {
     let active = true;
+    const requestedId = searchParams.get('accountId')?.trim();
+    if (requestedId) {
+      setAccountIdInput(requestedId);
+      void loadAccount(requestedId);
+      return () => { active = false; };
+    }
     const loadDefaultAccount = async () => {
       try {
         const risks = await accountsApi.getRisk({ limit: 1 });
@@ -68,7 +76,7 @@ export const InvestigationPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [searchParams]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
